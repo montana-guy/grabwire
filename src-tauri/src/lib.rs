@@ -230,6 +230,97 @@ fn load_engine(app: &AppHandle) -> Result<OcrEngine, String> {
     .map_err(|e| format!("OCR engine failed to start: {e}"))
 }
 
+/// Turn a screen crop into something the OCR reads well.
+pub fn prep_image(crop: RgbaImage) -> image::RgbImage {
+    prep_image_pad(crop, 3)
+}
+
+/// `pad_div`: margin is the box height divided by this (0 = no margin).
+pub fn prep_image_pad(crop: RgbaImage, pad_div: u32) -> image::RgbImage {
+    let mut rgb = image::DynamicImage::ImageRgba8(crop).to_rgb8();
+    let (w, h) = rgb.dimensions();
+    if w == 0 || h == 0 {
+        return rgb;
+    }
+    let lum = |p: &image::Rgb<u8>| (p[0] as u32 + p[1] as u32 + p[2] as u32) / 3;
+
+    // Dark mode: flip light-on-dark into dark-on-light, which OCR reads far better.
+    let mean = rgb.pixels().map(lum).sum::<u32>() as u64 / (w as u64 * h as u64);
+    if mean < 110 {
+        image::imageops::invert(&mut rgb);
+    }
+
+    // Background = the most common brightness along the border.
+    let mut hist = [0u32; 256];
+    for x in 0..w {
+        hist[lum(rgb.get_pixel(x, 0)) as usize] += 1;
+        hist[lum(rgb.get_pixel(x, h - 1)) as usize] += 1;
+    }
+    for y in 0..h {
+        hist[lum(rgb.get_pixel(0, y)) as usize] += 1;
+        hist[lum(rgb.get_pixel(w - 1, y)) as usize] += 1;
+    }
+    let bg_l = (0..256).max_by_key(|&i| hist[i]).unwrap() as i32;
+    let bg = *rgb
+        .pixels()
+        .find(|p| (lum(p) as i32 - bg_l).abs() <= 2)
+        .unwrap_or(&image::Rgb([255, 255, 255]));
+    let ink = |p: &image::Rgb<u8>| (lum(p) as i32 - bg_l).abs() > 60;
+
+    // Erase a text cursor: the first or last 1-2 ink columns, if they are one
+    // straight vertical line as tall as the whole line of text (top of the
+    // capitals to the bottom of the tails). Letters like "l" stop at the baseline.
+    let span = |img: &image::RgbImage, x: u32| {
+        let ys: Vec<u32> = (0..h).filter(|&y| ink(img.get_pixel(x, y))).collect();
+        ys.first().map(|&a| (a, *ys.last().unwrap(), ys.len() as u32))
+    };
+    for from_left in [true, false] {
+        let cols: Vec<u32> = (0..w).filter(|&x| span(&rgb, x).is_some()).collect();
+        if cols.len() > 6 {
+            let pick: Vec<u32> = if from_left { cols.iter().take(2).copied().collect() } else { cols.iter().rev().take(2).copied().collect() };
+            // Is the caret one column or two adjacent ones?
+            let caret: Vec<u32> = if pick[0].abs_diff(pick[1]) == 1
+                && span(&rgb, pick[1]).map_or(false, |(_, _, n)| n * 2 > span(&rgb, pick[0]).unwrap().2)
+            { pick.clone() } else { vec![pick[0]] };
+            let (ct, cb, cn) = caret.iter().filter_map(|&x| span(&rgb, x))
+                .fold((h, 0, 0), |(t, b, n), (a, z, k)| (t.min(a), b.max(z), n.max(k)));
+            // Text extent from everything else.
+            let (mut tt, mut tb) = (h, 0);
+            for &x in &cols {
+                if caret.contains(&x) { continue; }
+                let Some((a, z, _)) = span(&rgb, x) else { continue };
+                tt = tt.min(a);
+                tb = tb.max(z);
+            }
+            let solid = cn + 1 >= cb - ct + 1; // no gaps: a straight line
+            if solid && tb > tt && ct <= tt + 1 && cb + 1 >= tb {
+                for &cx in &caret {
+                    for y in ct..=cb {
+                        // Only wipe the line itself, not letter parts touching it.
+                        if ink(rgb.get_pixel(cx, y)) {
+                            rgb.put_pixel(cx, y, bg);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Give letters breathing room so tails like "j" and "g" aren't clipped.
+    let pad = if pad_div == 0 { 0 } else { (h / pad_div).max(4) };
+    let mut padded = image::RgbImage::from_pixel(w + pad * 2, h + pad * 2, bg);
+    image::imageops::replace(&mut padded, &rgb, pad as i64, pad as i64);
+
+    // Screen text is tiny compared to the scanned pages OCR is trained on:
+    // enlarge it (3x for short boxes, 2x otherwise, capped for speed).
+    let (pw, ph) = padded.dimensions();
+    let scale = if h < 60 { 3 } else { 2 };
+    if pw * scale <= 4000 {
+        padded = image::imageops::resize(&padded, pw * scale, ph * scale, image::imageops::FilterType::CatmullRom);
+    }
+    padded
+}
+
 fn read_text(app: &AppHandle, crop: RgbaImage) -> Result<String, String> {
     let started = std::time::Instant::now();
     let engine = app
@@ -240,20 +331,7 @@ fn read_text(app: &AppHandle, crop: RgbaImage) -> Result<String, String> {
         .as_ref()
         .map_err(|e| e.clone())?;
 
-    // Screen text is tiny compared to the scanned pages OCR is trained on:
-    // enlarge it (3x for short boxes, 2x otherwise, capped for speed).
-    let mut img = image::DynamicImage::ImageRgba8(crop);
-    let scale = if img.height() < 60 { 3 } else { 2 };
-    if img.width() * scale <= 4000 {
-        img = img.resize(img.width() * scale, img.height() * scale, image::imageops::FilterType::CatmullRom);
-    }
-    // Dark mode: flip light-on-dark into dark-on-light, which OCR reads far better.
-    let mut rgb = img.to_rgb8();
-    let pixels = rgb.pixels().len().max(1) as u64;
-    let brightness: u64 = rgb.pixels().map(|p| (p[0] as u64 + p[1] as u64 + p[2] as u64) / 3).sum::<u64>() / pixels;
-    if brightness < 110 {
-        image::imageops::invert(&mut rgb);
-    }
+    let rgb = prep_image(crop);
     let source = ImageSource::from_bytes(rgb.as_raw(), rgb.dimensions())
         .map_err(|e| format!("bad image: {e}"))?;
     let input = engine
