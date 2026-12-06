@@ -1,0 +1,29 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>grabwire</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000;
+               cursor: crosshair; user-select: none; }
+  #shot { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  /* Whole screen dimmed until you start dragging. */
+  #dim { position: fixed; inset: 0; background: rgba(0, 0, 0, .45); }
+  /* While dragging, the box stays clear and its huge shadow dims everything else. */
+  #box { position: fixed; display: none; border: 2px solid #22e6ff;
+         background: rgba(34, 230, 255, .10);
+         box-shadow: 0 0 0 200vmax rgba(0, 0, 0, .45), 0 0 14px #22e6ff; }
+  #hint { position: fixed; top: 18px; left: 50%; transform: translateX(-50%);
+          font: 600 14px system-ui, sans-serif; color: #fff; letter-spacing: .08em;
+          background: rgba(20, 8, 35, .85); border: 1px solid #ff2aa8;
+          padding: 8px 14px; border-radius: 6px; pointer-events: none; }
+</style>
+</head>
+<body>
+<img id="shot" alt="">
+<div id="dim"></div>
+<div id="box"></div>
+<div id="hint">DRAG A BOX AROUND TEXT &middot; ESC TO CANCEL</div>
+<script src="main.js"></script>
+</body>
+</html>

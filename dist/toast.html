@@ -1,0 +1,31 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>grabwire</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #140823;
+               user-select: none; cursor: default; }
+  #card { box-sizing: border-box; height: 100%; display: flex; align-items: center; gap: 12px;
+          padding: 0 16px; border: 2px solid #22e6ff; border-radius: 10px;
+          box-shadow: inset 0 0 18px rgba(34, 230, 255, .25);
+          font: 600 15px system-ui, sans-serif; color: #fff; }
+  #icon { width: 26px; height: 26px; flex: none; border-radius: 50%; display: grid; place-items: center;
+          background: #22e6ff; color: #140823; font-size: 16px; font-weight: 800; }
+  #card.bad { border-color: #ff2aa8; box-shadow: inset 0 0 18px rgba(255, 42, 168, .25); }
+  #card.bad #icon { background: #ff2aa8; }
+  #msg { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+</style>
+</head>
+<body>
+<div id="card"><div id="icon">&#10003;</div><div id="msg">grabwire</div></div>
+<script>
+  window.__TAURI__.event.listen("toast", (e) => {
+    const { text, ok } = e.payload;
+    document.getElementById("msg").textContent = text;
+    document.getElementById("card").className = ok ? "" : "bad";
+    document.getElementById("icon").textContent = ok ? "✓" : "!";
+  });
+</script>
+</body>
+</html>
