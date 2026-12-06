@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Permissions for the selection overlay",
+  "windows": ["overlay", "toast"],
+  "permissions": ["core:default"]
+}
