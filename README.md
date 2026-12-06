@@ -1,7 +1,8 @@
 <p align="center"><img src="docs/banner.webp" alt="grabwire: snag any text. no cloud." width="100%"></p>
 
 # grabwire
-<p align="center"><img src="docs/demo.gif" alt="grabwire demo: hotkey, drag a box, text copied" width="100%"></p>
+
+<p align="center"><img src="docs/demo.gif" alt="grabwire demo: press the hotkey, drag a box, text copied" width="100%"></p>
 
 **Press a hotkey, drag a box around any text on your screen, and it's on your clipboard.** Works on text you normally can't select: screenshots, videos, images, error popups, locked PDFs, app windows. Everything runs on your own computer. Nothing is uploaded, and there's no account or internet connection needed.
 
@@ -34,7 +35,7 @@ These numbers come from testing the installed app on an 8 GB Windows 11 laptop:
 
 - **Windows only for now.** Mac and Linux support is planned but not tested.
 - **English and Latin letters only.** The OCR engine doesn't read other alphabets yet.
-- **Near-perfect, not perfect.** Screen text is small, and the OCR can still slip a letter now and then (in testing, "jumps" once came out as "umps"). Draw a tight box around just the words for the best results.
+- **Near-perfect, not perfect.** Screen text is small, and the OCR can still slip a letter now and then, especially on tiny or fancy fonts. Draw a tight box around just the words for the best results.
 - **Emoji and icons** aren't read as text.
 - **Main monitor only** for now.
 - If another app already uses Ctrl + Shift + X, grabwire tells you in the tray tooltip, and you can still grab from the tray menu.
