@@ -1,6 +1,7 @@
 <p align="center"><img src="docs/banner.webp" alt="grabwire: snag any text. no cloud." width="100%"></p>
 
 # grabwire
+<p align="center"><img src="docs/demo.gif" alt="grabwire demo: hotkey, drag a box, text copied" width="100%"></p>
 
 **Press a hotkey, drag a box around any text on your screen, and it's on your clipboard.** Works on text you normally can't select: screenshots, videos, images, error popups, locked PDFs, app windows. Everything runs on your own computer. Nothing is uploaded, and there's no account or internet connection needed.
 
